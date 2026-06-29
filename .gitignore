@@ -1,0 +1,33 @@
+
+ .DS_Store
+  pycache/
+  *.py[cod]
+
+  .venv/
+  venv/
+  .ipynb_checkpoints/
+  .pytest_cache/
+
+  # Runtime / cluster outputs
+
+  outputs/
+  CODE/
+  sr.o*
+  sr_.e
+  *.sif
+  .aptmp/
+  .apcache/
+  *.h5
+  *.hdf5
+
+  # Do not add upstream / Fantoni / BeeGenn material
+
+  src/
+  data/
+  data_/
+  t_/
+  t_30*/
+  t_36*/
+  cluster/
+  FANTONI.pdf
+  **/simulation_patched.py

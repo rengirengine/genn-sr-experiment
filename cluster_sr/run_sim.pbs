@@ -1,0 +1,44 @@
+#!/bin/bash
+# Run one BeeGenn simulation from the SR sweep inside the published container image.
+# submit_all.sh passes DATADIR, SIM and SIF via `qsub -v`; PBS writes a per-job
+# <SIM>.o<jobid> / .e<jobid> because the job name is set with `qsub -N`.
+#
+# HPC3 names: GPU queue shortGPUQ, CUDA/12.x, Apptainer (auto-detected). The
+# container's CUDA 11.1 only compiles up to sm_80, so we pin a V100 (sm_70);
+# H100 (sm_90) nodes would fail to build.
+#PBS -l select=1:ncpus=2:ngpus=1:gpu_type=V100:mem=32gb
+#PBS -l walltime=2:00:00
+#PBS -q shortGPUQ
+
+set -euo pipefail
+cd "$PBS_O_WORKDIR"
+module load CUDA/12.4.0 2>/dev/null || true
+module load apptainer 2>/dev/null || module load singularity 2>/dev/null || true
+RT=$(command -v apptainer || command -v singularity || true)
+: "${RT:?no apptainer/singularity on PATH - run 'module avail' and tell me what is there}"
+
+: "${DATADIR:?set DATADIR (absolute path to the generated data_sr directory)}"
+: "${SIM:?set SIM (a simulation name from sim_list.txt)}"
+: "${SIF:=beegenn_sleep.sif}"
+
+mkdir -p outputs
+
+# Give nvcc a private build scratch dir on the shared filesystem. Without this,
+# GeNN/CUDA builds can fail with missing .cubin files when PBS default scratch is too small.
+BUILDTMP="$PWD/.buildtmp/${SIM:-single}_${PBS_JOBID:-manual}"
+rm -rf "$BUILDTMP"; mkdir -p "$BUILDTMP"
+trap 'rm -rf "$BUILDTMP"' EXIT
+export APPTAINERENV_TMPDIR="$BUILDTMP" SINGULARITYENV_TMPDIR="$BUILDTMP"
+
+# If a patched simulation.py is present, bind-mount it over the package file inside
+# the image. This is a correctness patch: odors are presented on every n_run,
+# glomerular layout is seeded, and ORN connectivity is fixed across runs. The
+# in-container path is queried from the image so this stays robust.
+BINDS="$DATADIR:/data,$PWD/outputs:/home/genn"
+if [ -f "$PWD/simulation_patched.py" ]; then
+  PKG=$("$RT" exec "$SIF" python3 -c "import beegenn.simulation as m; print(m.__file__)")
+  BINDS="$BINDS,$PWD/simulation_patched.py:$PKG"
+  echo "patching $PKG with $PWD/simulation_patched.py"
+fi
+
+"$RT" exec --nv --bind "$BINDS" "$SIF" python3 -m beegenn.simulation /data "$SIM"

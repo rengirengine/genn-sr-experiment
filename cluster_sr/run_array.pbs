@@ -1,0 +1,50 @@
+#!/bin/bash
+# PBS job-array submitter: one qsub launches all sims, one sub-job per line of $SIMLIST.
+# Submit (from cluster_sr, after uploading data_sr) with:
+#   N=$(wc -l < ../data_sr/sim_list.txt)
+#   qsub -J 0-$((N-1)) \
+#        -v DATADIR=$HOME/genn-sr/data_sr,SIMLIST=$HOME/genn-sr/data_sr/sim_list.txt,SIF=$PWD/beegenn_sleep.sif \
+#        run_array.pbs
+# Each sub-job picks its sim from PBS_ARRAY_INDEX. Per-sim CODE dirs/outputs are unique
+# (model name = sim name), so it is parallel-safe. The bind-mounted simulation_patched.py is
+# a correctness patch (odors every run + seeded layout + fixed ORN connectivity), not a speedup.
+#PBS -l select=1:ncpus=2:ngpus=1:gpu_type=V100:mem=32gb
+#PBS -l walltime=2:00:00
+#PBS -q shortGPUQ
+#PBS -N sr_array
+
+set -euo pipefail
+cd "$PBS_O_WORKDIR"
+module load CUDA/12.4.0 2>/dev/null || true
+module load apptainer 2>/dev/null || module load singularity 2>/dev/null || true
+RT=$(command -v apptainer || command -v singularity || true)
+: "${RT:?no apptainer/singularity on PATH}"
+: "${DATADIR:?set DATADIR (absolute path to the generated data dir)}"
+: "${SIMLIST:?set SIMLIST (absolute path to sim_list.txt)}"
+: "${SIF:=beegenn_sleep.sif}"
+
+SIM=$(sed -n "$((PBS_ARRAY_INDEX + 1))p" "$SIMLIST")
+: "${SIM:?empty sim name for array index $PBS_ARRAY_INDEX}"
+mkdir -p outputs
+
+# Give nvcc a private, ample build-scratch dir on the SHARED filesystem and point TMPDIR at it.
+# GeNN compiles with `make -j <all cores>`, and the default PBS scratch (/var/tmp/pbs.<jobid>,
+# often small / tmpfs) can't hold all the parallel intermediate .cubin files, so they vanish
+# before fatbinary reads them ("fatbinary fatal: Could not open input file ... .sm_70.cubin").
+# A per-sub-job dir under $PWD avoids that entirely. Bound into the container and set as TMPDIR.
+BUILDTMP="$PWD/.buildtmp/${PBS_ARRAY_INDEX:-0}"
+rm -rf "$BUILDTMP"; mkdir -p "$BUILDTMP"
+trap 'rm -rf "$BUILDTMP"' EXIT
+export APPTAINERENV_TMPDIR="$BUILDTMP" SINGULARITYENV_TMPDIR="$BUILDTMP"
+
+# Bind-mount the patched simulation.py (odors every run + seeded layout + fixed connectivity) if present.
+# $BUILDTMP lives under $PWD, which apptainer auto-mounts (the _CODE dirs write there), so it
+# needs no explicit bind.
+BINDS="$DATADIR:/data,$PWD/outputs:/home/genn"
+if [ -f "$PWD/simulation_patched.py" ]; then
+  PKG=$("$RT" exec "$SIF" python3 -c "import beegenn.simulation as m; print(m.__file__)")
+  BINDS="$BINDS,$PWD/simulation_patched.py:$PKG"
+fi
+
+echo "array index $PBS_ARRAY_INDEX -> sim $SIM (TMPDIR=$BUILDTMP)"
+"$RT" exec --nv --bind "$BINDS" "$SIF" python3 -m beegenn.simulation /data "$SIM"
