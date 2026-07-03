@@ -11,7 +11,7 @@
   - `headline_results/` headline matrix result tables and plots.
   - `data_sr.manifest` and `cluster_sr_analysis.sha256` frozen-run provenance files.
 
- Obtain BeeGenn and the base model files,
+ Obtain [BeeGenn](https://github.com/giacThePhantom/genn-network-model) and the base model files,
  then use the SR scripts here to generate and audit experiment configs.
 
   ## Reproducing
