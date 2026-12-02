@@ -1,8 +1,8 @@
 # Final-run freeze checklist
 
-Use this before the headline matrix and again before final analysis. The point is simple. Pick the endpoint before seeing the result, freeze the inputs, freeze the analysis files, then live with the answer.
+Use this before the headline matrix and again before final analysis. Pick the endpoint before seeing the result, freeze the inputs, freeze the analysis files, then live with the answer.
 
-This checklist does not change Fantoni's BeeGenn model. It only protects the thesis result from endpoint drift.
+This checklist does not change Fantoni's BeeGenn model. 
 
 ## 1. Declare the confirmatory endpoint
 
