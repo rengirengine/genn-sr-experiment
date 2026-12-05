@@ -1,33 +1,30 @@
+.DS_Store
+__pycache__/
+*.py[cod]
 
- .DS_Store
-  pycache/
-  *.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
 
-  .venv/
-  venv/
-  .ipynb_checkpoints/
-  .pytest_cache/
+# Simulation outputs and PBS logs
+outputs/
+CODE/
+sr_*.o*
+sr_*.e*
+run_*.pbs.o*
+run_*.pbs.e*
+*.sif
+.aptmp/
+.apcache/
+*.h5
+*.hdf5
 
-  # Runtime / cluster outputs
-
-  outputs/
-  CODE/
-  sr.o*
-  sr_.e
-  *.sif
-  .aptmp/
-  .apcache/
-  *.h5
-  *.hdf5
-
-  # Do not add upstream / Fantoni / BeeGenn material
-
-  src/
-  data/
-  data_/
-  t_/
-  t_30*/
-  t_36*/
-  cluster/
-  FANTONI.pdf
-  **/simulation_patched.py
+# BeeGenn and other upstream material is not redistributed here
+src/
+data/
+data_*/
+t_*/
+cluster/
+FANTONI.pdf
+**/simulation_patched.py
